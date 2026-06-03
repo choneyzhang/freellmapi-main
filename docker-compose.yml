@@ -1,0 +1,57 @@
+services:
+  freellmapi:
+    # Use the official pre-built image from GitHub Container Registry
+    # image: ghcr.io/tashfeenahmed/freellmapi:latest
+    # Uncomment below to build locally instead of using the pre-built image
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NODE_IMAGE: node:20-bookworm-slim
+
+    # Load environment variables from .env file
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-3001}
+
+    # Network configuration
+    # Bound to localhost by default for security
+    # Set HOST_BIND=0.0.0.0 in .env to expose on your LAN
+    ports:
+      - "${HOST_BIND:-127.0.0.1}:${PORT:-3001}:3001"
+
+    # Persist SQLite database and keys
+    volumes:
+      - freellmapi-data:/app/server/data
+
+    # Auto-restart policy
+    restart: unless-stopped
+
+    # Health check configuration
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/ping').then((res) => { if (!res.ok) process.exit(1); }).catch(() => process.exit(1));"
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+    # Resource constraints (adjust based on your needs)
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+# Named volume for persistent data
+volumes:
+  freellmapi-data:
+    driver: local
